@@ -5,6 +5,12 @@ All notable changes to the Reputation Assistant mod will be documented in this f
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.4] - 2026-12-09
+
+### Fixed
+
+- No more encoding warning for the mod's options file in the game's log.
+
 ## [1.7.3] - 2026-12-09
 
 ### Fixed

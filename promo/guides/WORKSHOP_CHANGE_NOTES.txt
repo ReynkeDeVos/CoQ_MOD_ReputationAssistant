@@ -1,1 +1,1 @@
-1.7.3: Works again with Caves of Qud 2.0.214.66, the update that came with the Diaspora DLC. The game changed the look popup's description method, so 1.7.2 silently showed nothing there.
+1.7.4: No more encoding warning for the mod's options file in the game's log.
