@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using System.Text;
 using HarmonyLib;
 using XRL;
@@ -22,11 +23,7 @@ using XRL.World.Text;
 
 namespace Kawa.ReputationAssistant
 {
-    [HarmonyPatch(
-        typeof(Description),
-        nameof(Description.GetLongDescription),
-        new Type[] { typeof(TextBuilder) }
-    )]
+    [HarmonyPatch]
     [SuppressMessage(
         "Design",
         "MA0182",
@@ -36,6 +33,13 @@ namespace Kawa.ReputationAssistant
     {
         private static DateTime s_nextErrorLogAtUtc = DateTime.MinValue;
         private static int s_suppressedErrorCount;
+
+        // A compiled call instead of a name and type list: if a game update drops this overload,
+        // the mod fails to compile instead of the patch silently finding no target.
+        private static MethodBase TargetMethod() =>
+            SymbolExtensions.GetMethodInfo(
+                (Description d) => d.GetLongDescription(default(TextBuilder))
+            );
 
         public static void Postfix(Description __instance, TextBuilder SB)
         {
