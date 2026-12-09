@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.7.4] - 2026-12-09
 
+### Changed
+
+- The icon is smaller (512 × 512 instead of 1254 × 1254) and looks the same, so the download is smaller.
+
 ### Fixed
 
 - No more encoding warning for the mod's options file in the game's log.
