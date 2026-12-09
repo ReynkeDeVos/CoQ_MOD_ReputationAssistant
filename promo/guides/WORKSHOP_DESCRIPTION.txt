@@ -2,8 +2,7 @@
 
 Look at anyone whose death or Water Ritual changes your reputation, and the popup shows each faction involved, how much it matters, and what a ritual or a kill would do.
 
-[url=https://cdn.jsdelivr.net/gh/ReynkeDeVos/CoQ_MOD_ReputationAssistant@main/promo/assets/promo.mp4][img]https://raw.githubusercontent.com/ReynkeDeVos/CoQ_MOD_ReputationAssistant/main/promo/assets/promo_poster.png[/img][/url]
-[url=https://cdn.jsdelivr.net/gh/ReynkeDeVos/CoQ_MOD_ReputationAssistant@main/promo/assets/promo.mp4]Watch the promo video[/url] (48 seconds, with music)
+[previewyoutube=RnY0hUtFmYs;full][/previewyoutube]
 
 [list]
 [*]The line under the title (optional, off by default) lists the factions a kill would hurt, most important first: it lowers your reputation there and leaves it below the target.
