@@ -1,1 +1,1 @@
-1.7.2: With the "Kill hurts:" line off, the faction list follows the title directly again, without an empty line.
+1.7.4: No more encoding warning for the mod's options file in the game's log.

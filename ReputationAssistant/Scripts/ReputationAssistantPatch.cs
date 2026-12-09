@@ -12,20 +12,18 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using System.Text;
 using HarmonyLib;
 using XRL;
 using XRL.UI;
 using XRL.World;
 using XRL.World.Parts;
+using XRL.World.Text;
 
 namespace Kawa.ReputationAssistant
 {
-    [HarmonyPatch(
-        typeof(Description),
-        nameof(Description.GetLongDescription),
-        new Type[] { typeof(StringBuilder) }
-    )]
+    [HarmonyPatch]
     [SuppressMessage(
         "Design",
         "MA0182",
@@ -36,7 +34,14 @@ namespace Kawa.ReputationAssistant
         private static DateTime s_nextErrorLogAtUtc = DateTime.MinValue;
         private static int s_suppressedErrorCount;
 
-        public static void Postfix(Description __instance, StringBuilder SB)
+        // A compiled call instead of a name and type list: if a game update drops this overload,
+        // the mod fails to compile instead of the patch silently finding no target.
+        private static MethodBase TargetMethod() =>
+            SymbolExtensions.GetMethodInfo(
+                (Description d) => d.GetLongDescription(default(TextBuilder))
+            );
+
+        public static void Postfix(Description __instance, TextBuilder SB)
         {
             try
             {
@@ -62,11 +67,13 @@ namespace Kawa.ReputationAssistant
                     return;
 
                 bool bonded = givesRep?.wasParleyed is true;
-                ReputationRenderer.RenderSectionHeader(SB, ownFactions, bonded);
+                // The renderer stays on StringBuilder so the tests can run without the game's TextBuilder.
+                var sb = new StringBuilder();
+                ReputationRenderer.RenderSectionHeader(sb, ownFactions, bonded);
 
                 if (hasEntries)
                     ReputationRenderer.RenderTracker(
-                        SB,
+                        sb,
                         entries,
                         bonded,
                         showOutcomes: OptionEnabled("OptionRAShowOutcomes"),
@@ -74,6 +81,8 @@ namespace Kawa.ReputationAssistant
                         compact: OptionEnabled("OptionRACompactLayout"),
                         showVerdict: OptionEnabled("OptionRAShowKillVerdict")
                     );
+
+                SB.Append(sb);
             }
             catch (Exception ex)
             {
@@ -113,8 +122,7 @@ namespace Kawa.ReputationAssistant
                     continue;
 
                 // Some blueprints list a faction by its display name instead of its id.
-                var faction =
-                    Factions.GetIfExists(membership.Key)
+                var faction = Factions.GetIfExists(membership.Key)
                     ?? Factions.GetByDisplayName(membership.Key);
                 if (faction is null || !faction.Visible)
                     continue;
