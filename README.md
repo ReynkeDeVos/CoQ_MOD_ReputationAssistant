@@ -6,9 +6,9 @@ A [Caves of Qud](https://store.steampowered.com/app/333640/Caves_of_Qud/) mod. L
 
 Get it on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3664930126).
 
-<a href="https://cdn.jsdelivr.net/gh/ReynkeDeVos/CoQ_MOD_ReputationAssistant@main/promo/assets/promo.mp4"><img src="promo/assets/promo_poster.png" alt="Warden Yrame's reputation section in the look popup, with the ritual and kill outcomes highlighted. Click to watch the 48-second promo video." width="640" /></a>
+<a href="https://youtu.be/RnY0hUtFmYs"><img src="promo/assets/promo_poster.png" alt="Warden Yrame's reputation section in the look popup, with the ritual and kill outcomes highlighted. Click to watch the 48-second promo video." width="640" /></a>
 
-[Watch the promo video](https://cdn.jsdelivr.net/gh/ReynkeDeVos/CoQ_MOD_ReputationAssistant@main/promo/assets/promo.mp4) (48 seconds, with music). The music is "Live and Drink" by Craig Hamilton, from the Caves of Qud soundtrack, and isn't covered by this repo's MIT license.
+[Watch the promo video on YouTube](https://youtu.be/RnY0hUtFmYs) (48 seconds, with music). The music is "Live and Drink" by Craig Hamilton, from the Caves of Qud soundtrack, and isn't covered by this repo's MIT license.
 
 - The line under the title (optional, off by default) lists the factions a kill would hurt, most important first: it lowers your reputation there and leaves it below the target.
 - The tag is the faction's priority, from 0 to 6. Try to stay at or above the target.
