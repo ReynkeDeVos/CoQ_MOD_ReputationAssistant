@@ -1,1 +1,1 @@
-1.7.4: No more encoding warning for the mod's options file in the game's log.
+1.7.5: Works again on the game's main branch (build 2.0.211.59). Since 1.7.3 the mod only fit the diaspora beta branch, so the main branch showed no tracker in the look popup. It now works on both.

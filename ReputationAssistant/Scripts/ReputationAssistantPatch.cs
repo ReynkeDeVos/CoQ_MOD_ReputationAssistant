@@ -14,6 +14,7 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
+using System.Text;
 using HarmonyLib;
 using XRL;
 using XRL.UI;
@@ -34,35 +35,82 @@ namespace Kawa.ReputationAssistant
         private static DateTime s_nextErrorLogAtUtc = DateTime.MinValue;
         private static int s_suppressedErrorCount;
 
-        // A compiled call instead of a name and type list: if a game update drops this overload,
-        // the mod fails to compile instead of the patch silently finding no target.
-        private static MethodBase TargetMethod() =>
-            SymbolExtensions.GetMethodInfo(
-                (Description d) => d.GetLongDescription(default(TextBuilder))
+        // Caves of Qud 2.0.213 (the diaspora beta branch the Diaspora DLC needs) replaced
+        // GetLongDescription(StringBuilder) with a TextBuilder overload; 2.0.211 (main) only has the
+        // StringBuilder one. A compiled call can't name an overload one of them lacks, so both are
+        // looked up at runtime, and Prepare skips the patch whose overload this game doesn't have.
+        // shortcut: the compile check no longer catches a dropped overload; go back to a compiled call
+        // once main has the TextBuilder overload too.
+        private static MethodBase LongDescription(Type builder) =>
+            AccessTools.Method(
+                typeof(Description),
+                nameof(Description.GetLongDescription),
+                new[] { builder }
             );
 
+        private static bool Prepare()
+        {
+            bool found = LongDescription(typeof(TextBuilder)) is not null;
+            if (!found && LongDescription(typeof(StringBuilder)) is null)
+                UnityEngine.Debug.Log(
+                    "[ReputationAssistant] Found no Description.GetLongDescription to patch, so the look popup shows no tracker."
+                );
+            return found;
+        }
+
+        private static MethodBase TargetMethod() => LongDescription(typeof(TextBuilder));
+
         public static void Postfix(Description __instance, TextBuilder SB)
+        {
+            var section = Section(__instance);
+            if (!string.IsNullOrEmpty(section))
+                SB.Append(section);
+        }
+
+        /// <summary>Caves of Qud 2.0.211, the main branch: the StringBuilder overload.</summary>
+        [HarmonyPatch]
+        [SuppressMessage(
+            "Design",
+            "MA0182",
+            Justification = "Harmony finds the patch through its attribute."
+        )]
+        internal static class MainBranch
+        {
+            private static bool Prepare() =>
+                LongDescription(typeof(TextBuilder)) is null
+                && LongDescription(typeof(StringBuilder)) is not null;
+
+            private static MethodBase TargetMethod() => LongDescription(typeof(StringBuilder));
+
+            public static void Postfix(Description __instance, StringBuilder SB)
+            {
+                var section = Section(__instance);
+                if (!string.IsNullOrEmpty(section))
+                    SB.Append(section);
+            }
+        }
+
+        /// <summary>The tracker section for the looked-at object. Empty or null if it has none.</summary>
+        private static string Section(Description description)
         {
             try
             {
                 if (!OptionEnabled("OptionRAEnabled"))
-                    return;
+                    return null;
 
-                var creature = Read(__instance.ParentObject);
+                var creature = Read(description.ParentObject);
                 if (creature is null)
-                    return;
+                    return null;
 
-                SB.Append(
-                    ReputationRenderer.Render(
-                        FactionEntries.MemberOf(creature),
-                        FactionEntries.Build(creature),
-                        creature.Bonded,
-                        creature.RitualDone,
-                        new DisplayOptions(
-                            showOutcomes: OptionEnabled("OptionRAShowOutcomes"),
-                            compact: OptionEnabled("OptionRACompactLayout"),
-                            showVerdict: OptionEnabled("OptionRAShowKillVerdict")
-                        )
+                return ReputationRenderer.Render(
+                    FactionEntries.MemberOf(creature),
+                    FactionEntries.Build(creature),
+                    creature.Bonded,
+                    creature.RitualDone,
+                    new DisplayOptions(
+                        showOutcomes: OptionEnabled("OptionRAShowOutcomes"),
+                        compact: OptionEnabled("OptionRACompactLayout"),
+                        showVerdict: OptionEnabled("OptionRAShowKillVerdict")
                     )
                 );
             }
@@ -73,7 +121,7 @@ namespace Kawa.ReputationAssistant
                 if (now < s_nextErrorLogAtUtc)
                 {
                     s_suppressedErrorCount++;
-                    return;
+                    return null;
                 }
 
                 string suppressed =
@@ -88,6 +136,7 @@ namespace Kawa.ReputationAssistant
                 UnityEngine.Debug.Log(
                     $"[ReputationAssistant]{suppressed} {ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}"
                 );
+                return null;
             }
         }
 
