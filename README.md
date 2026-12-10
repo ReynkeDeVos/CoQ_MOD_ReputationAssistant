@@ -19,4 +19,6 @@ Get it on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetail
 
 Change priorities, targets and the layout under **Mod: Reputation Assistant** in the options. It works with villages and with factions from other mods or DLC, and it's safe to add or remove mid-game.
 
+It pairs well with [You Spot a Legendary!](https://steamcommunity.com/sharedfiles/filedetails/?id=3507307896) by Cattlesquat, which tells you when a legendary shows up.
+
 [MIT](LICENSE)
