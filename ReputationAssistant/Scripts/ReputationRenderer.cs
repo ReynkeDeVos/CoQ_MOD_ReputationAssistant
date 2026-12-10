@@ -2,7 +2,7 @@
 // Author: Kawa | License: MIT
 //
 // Formats the reputation tracker section appended to creature descriptions.
-// Supports two layouts: default (multi-line) and compact (single-line).
+// Supports two layouts: default (outcomes on their own line) and compact (one line per faction).
 //
 // Color codes: https://wiki.cavesofqud.com/wiki/Modding:Colors_%26_Object_Rendering
 
@@ -39,19 +39,45 @@ namespace Kawa.ReputationAssistant
         // ── Public API ──────────────────────────────────────────────────
 
         /// <summary>
-        /// Appends the section header. Call once before RenderTracker.
-        /// A water-bonded creature also gets a warning: killing it curses you.
+        /// The whole tracker section: a title naming the creature's factions, a bond warning for a
+        /// water-bonded creature, then the kill verdict and the entries. Empty when there is nothing to show.
         /// </summary>
-        /// <param name="ownFactions">The creature's own factions. Null if it has none; the title then names the mod.</param>
-        internal static void RenderSectionHeader(
+        /// <param name="memberOf">The creature's own factions. Null if it has none; the title then names the mod.</param>
+        /// <param name="bonded">Water-bonded: killing it curses you, including with factions that aren't listed.</param>
+        /// <param name="ritualDone">The Water Ritual already happened; there's nothing left to project for it.</param>
+        internal static string Render(
+            List<string> memberOf,
+            List<FactionEntry> entries,
+            bool bonded,
+            bool ritualDone,
+            DisplayOptions display
+        )
+        {
+            if ((memberOf is null || memberOf.Count is 0) && entries.Count is 0)
+                return string.Empty;
+
+            var sb = new StringBuilder();
+            RenderSectionHeader(sb, memberOf, bonded);
+            if (entries.Count > 0)
+                RenderTracker(sb, entries, bonded, !ritualDone, display);
+            return sb.ToString();
+        }
+
+        // ── Private rendering ───────────────────────────────────────────
+
+        /// <summary>
+        /// The section title, then for a water-bonded creature the warning that killing it curses you.
+        /// Ends without a newline; RenderTracker starts each of its lines with one.
+        /// </summary>
+        private static void RenderSectionHeader(
             StringBuilder sb,
-            List<string> ownFactions,
+            List<string> memberOf,
             bool bonded
         )
         {
             sb.Append("\n\n{{y|=== ");
             int width;
-            if (ownFactions is null || ownFactions.Count is 0)
+            if (memberOf is null || memberOf.Count is 0)
             {
                 sb.Append("Reputation Assistant");
                 width = "=== Reputation Assistant".Length;
@@ -61,7 +87,7 @@ namespace Kawa.ReputationAssistant
                 sb.Append("Member of");
                 width = AppendNames(
                     sb,
-                    ownFactions,
+                    memberOf,
                     "=== Member of".Length,
                     " ===".Length,
                     color: null
@@ -79,23 +105,16 @@ namespace Kawa.ReputationAssistant
                     .Append(" with every faction}}");
         }
 
-        /// <summary>
-        /// Appends the kill verdict (with outcomes and its option on) and the reputation tracker entries.
-        /// </summary>
-        /// <param name="bonded">Water-bonded: the kill also costs factions that aren't listed.</param>
-        /// <param name="showWR">False once the Water Ritual is done; there's nothing left to project.</param>
-        /// <param name="showVerdict">The "Kill hurts:" line, an option of its own.</param>
-        internal static void RenderTracker(
+        /// <summary>The kill verdict (with outcomes and its option on), then one block per entry.</summary>
+        private static void RenderTracker(
             StringBuilder sb,
             List<FactionEntry> entries,
             bool bonded,
-            bool showOutcomes,
             bool showWR,
-            bool compact,
-            bool showVerdict
+            DisplayOptions display
         )
         {
-            bool verdict = showOutcomes && showVerdict;
+            bool verdict = display.ShowOutcomes && display.ShowVerdict;
             if (verdict)
                 RenderKillVerdict(sb, entries, bonded);
 
@@ -110,14 +129,23 @@ namespace Kawa.ReputationAssistant
 
                 RenderEntryHeader(sb, e, tier);
 
-                if (compact)
-                    RenderCompact(sb, e, showOutcomes, showWR);
+                //   Rep -150  target    0
+                sb.Append("\n    Rep {{")
+                    .Append(e.IsOnTarget ? "G" : "R")
+                    .Append('|')
+                    .Append(Pad(e.CurrentRep))
+                    .Append("}}  target ")
+                    .Append(Pad(e.TargetRep));
+
+                if (!display.ShowOutcomes)
+                    continue;
+
+                if (display.Compact)
+                    RenderCompactOutcomes(sb, e, showWR);
                 else
-                    RenderDefault(sb, e, showOutcomes, showWR);
+                    RenderDefaultOutcomes(sb, e, showWR);
             }
         }
-
-        // ── Private rendering ───────────────────────────────────────────
 
         /// <summary>
         /// One line naming each faction a kill hurts, in entry order, so the most important come first.
@@ -238,30 +266,12 @@ namespace Kawa.ReputationAssistant
         }
 
         /// <summary>
-        /// Compact layout: one data line per faction, results only. Fits the
+        /// Compact layout: the outcomes go on the Rep line, results only. Fits the
         /// look popup's 58 columns.
         ///   Rep -150  target    0 │ Ritual  -50 │ Kill -370
         /// </summary>
-        private static void RenderCompact(
-            StringBuilder sb,
-            FactionEntry e,
-            bool showOutcomes,
-            bool showWR
-        )
+        private static void RenderCompactOutcomes(StringBuilder sb, FactionEntry e, bool showWR)
         {
-            string repColor = e.IsOnTarget ? "G" : "R";
-
-            sb.Append('\n');
-            sb.Append("    Rep {{")
-                .Append(repColor)
-                .Append('|')
-                .Append(Pad(e.CurrentRep))
-                .Append("}}");
-            sb.Append("  target ").Append(Pad(e.TargetRep));
-
-            if (!showOutcomes)
-                return;
-
             if (showWR)
                 sb.Append(" {{K|\u2502}} Ritual {{")
                     .Append(e.IsWRSafe ? "G" : "R")
@@ -276,30 +286,11 @@ namespace Kawa.ReputationAssistant
         }
 
         /// <summary>
-        /// Default layout: separate lines for rep and outcomes.
-        ///   Rep -150  target    0
+        /// Default layout: the outcomes get a line of their own, change and result.
         ///   Ritual +100 =  -50  │  Kill -220 = -370
         /// </summary>
-        private static void RenderDefault(
-            StringBuilder sb,
-            FactionEntry e,
-            bool showOutcomes,
-            bool showWR
-        )
+        private static void RenderDefaultOutcomes(StringBuilder sb, FactionEntry e, bool showWR)
         {
-            string repColor = e.IsOnTarget ? "G" : "R";
-
-            sb.Append('\n');
-            sb.Append("    Rep {{")
-                .Append(repColor)
-                .Append('|')
-                .Append(Pad(e.CurrentRep))
-                .Append("}}");
-            sb.Append("  target ").Append(Pad(e.TargetRep));
-
-            if (!showOutcomes)
-                return;
-
             sb.Append("\n    ");
             if (showWR)
                 sb.Append("Ritual ")

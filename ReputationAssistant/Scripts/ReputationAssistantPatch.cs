@@ -5,15 +5,15 @@
 // a reputation tracker for creatures with a GivesRep part: a one-line kill
 // verdict, then priority, current/target rep, and Water Ritual / kill projections.
 // The section title names the looked-at creature's own factions.
+// This file is the only one that reads the creature: it copies what the rules need
+// into a CreatureSnapshot, and FactionEntries and ReputationRenderer do the rest.
 //
 // Reputation mechanics: https://wiki.cavesofqud.com/wiki/Reputation
 // Color codes: https://wiki.cavesofqud.com/wiki/Modding:Colors_%26_Object_Rendering
 
 using System;
-using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
-using System.Text;
 using HarmonyLib;
 using XRL;
 using XRL.UI;
@@ -48,41 +48,23 @@ namespace Kawa.ReputationAssistant
                 if (!OptionEnabled("OptionRAEnabled"))
                     return;
 
-                var creature = __instance.ParentObject;
-                if (creature?.Brain is null)
+                var creature = Read(__instance.ParentObject);
+                if (creature is null)
                     return;
 
-                List<string> ownFactions = OwnFactionNames(creature);
-
-                var givesRep = creature.GetPart<GivesRep>();
-                var playerRep = The.Game?.PlayerReputation;
-                bool wrDone = creature.HasIntProperty("WaterRitualed");
-                List<FactionEntry> entries =
-                    givesRep is not null && playerRep is not null
-                        ? FactionEntries.Collect(creature, givesRep, playerRep, wrDone)
-                        : null;
-                bool hasEntries = entries is not null && entries.Count > 0;
-
-                if (ownFactions is null && !hasEntries)
-                    return;
-
-                bool bonded = givesRep?.wasParleyed is true;
-                // The renderer stays on StringBuilder so the tests can run without the game's TextBuilder.
-                var sb = new StringBuilder();
-                ReputationRenderer.RenderSectionHeader(sb, ownFactions, bonded);
-
-                if (hasEntries)
-                    ReputationRenderer.RenderTracker(
-                        sb,
-                        entries,
-                        bonded,
-                        showOutcomes: OptionEnabled("OptionRAShowOutcomes"),
-                        showWR: !wrDone,
-                        compact: OptionEnabled("OptionRACompactLayout"),
-                        showVerdict: OptionEnabled("OptionRAShowKillVerdict")
-                    );
-
-                SB.Append(sb);
+                SB.Append(
+                    ReputationRenderer.Render(
+                        FactionEntries.MemberOf(creature),
+                        FactionEntries.Build(creature),
+                        creature.Bonded,
+                        creature.RitualDone,
+                        new DisplayOptions(
+                            showOutcomes: OptionEnabled("OptionRAShowOutcomes"),
+                            compact: OptionEnabled("OptionRACompactLayout"),
+                            showVerdict: OptionEnabled("OptionRAShowKillVerdict")
+                        )
+                    )
+                );
             }
             catch (Exception ex)
             {
@@ -109,38 +91,93 @@ namespace Kawa.ReputationAssistant
             }
         }
 
-        /// <summary>The creature's visible factions: primary first, the rest alphabetical. Null if none.</summary>
-        private static List<string> OwnFactionNames(GameObject creature)
+        /// <summary>
+        /// Reads what the rules in FactionEntries need from the game, and nothing else.
+        /// Each lookup copies the game's own: see docs/research-modding-api.md in the dev repo.
+        /// Null if the object has no Brain.
+        /// </summary>
+        private static CreatureSnapshot Read(GameObject creature)
         {
-            string primary = null;
-            var others = new List<string>();
-            string primaryKey = creature.GetPrimaryFaction();
+            if (creature?.Brain is null)
+                return null;
 
+            var snapshot = new CreatureSnapshot
+            {
+                RitualDone = creature.HasIntProperty("WaterRitualed"),
+            };
+
+            // The title shows current memberships. Some blueprints list a faction by its display name instead of its id.
+            string primaryKey = creature.GetPrimaryFaction();
             foreach (var membership in creature.Brain.Allegiance)
             {
-                if (membership.Value <= 0)
-                    continue;
-
-                // Some blueprints list a faction by its display name instead of its id.
                 var faction = Factions.GetIfExists(membership.Key)
                     ?? Factions.GetByDisplayName(membership.Key);
-                if (faction is null || !faction.Visible)
-                    continue;
-
-                if (string.Equals(membership.Key, primaryKey, StringComparison.Ordinal))
-                    primary = faction.DisplayName;
-                else if (!others.Contains(faction.DisplayName))
-                    others.Add(faction.DisplayName);
+                if (faction is not null && faction.Visible)
+                    snapshot.Members.Add(
+                        (
+                            faction.DisplayName,
+                            membership.Value,
+                            string.Equals(membership.Key, primaryKey, StringComparison.Ordinal)
+                        )
+                    );
             }
 
-            others.Sort(StringComparer.OrdinalIgnoreCase);
-            if (primary is not null)
+            var givesRep = creature.GetPart<GivesRep>();
+            var playerRep = The.Game?.PlayerReputation;
+            if (givesRep is null || playerRep is null)
+                return snapshot;
+
+            snapshot.GivesRep = true;
+            snapshot.RepValue = givesRep.repValue;
+            snapshot.Bonded = givesRep.wasParleyed;
+
+            // GetLovedFactions refills one shared list, so read it right away.
+            foreach (
+                var loved in givesRep.GetLovedFactions(25, VisibleOnly: true, WithoutReason: true)
+            )
+                snapshot.Loved.Add(loved.Name);
+
+            foreach (var related in givesRep.relatedFactions)
+                snapshot.Related.Add((related.faction, related.status));
+
+            // The game resolves the ritual's primary faction by id or display name, once, into the record.
+            string primary = creature.GetPart<WaterRitualRecord>()?.faction;
+            if (primary is null)
             {
-                others.Remove(primary);
-                others.Insert(0, primary);
+                string key = creature.GetPrimaryFaction(Base: true);
+                primary = (Factions.GetIfExists(key) ?? Factions.GetByDisplayName(key))?.Name;
+            }
+            snapshot.RitualPrimary = primary;
+
+            foreach (var membership in creature.Brain.GetBaseAllegiance())
+                snapshot.BaseAllegiance.Add(membership.Key);
+
+            // Award loops look factions up by id only, like the game's.
+            void Describe(string id)
+            {
+                if (id is null || snapshot.Factions.ContainsKey(id))
+                    return;
+
+                var faction = Factions.GetIfExists(id);
+                if (faction is null || !faction.Visible)
+                    return;
+
+                FactionSettings.Get(faction.Name, out int priority, out int target);
+                snapshot.Factions[id] = new FactionFacts(
+                    faction.Name,
+                    faction.DisplayName,
+                    playerRep.Get(faction),
+                    faction.HatesPlayer,
+                    priority,
+                    target
+                );
             }
 
-            return others.Count > 0 ? others : null;
+            snapshot.Loved.ForEach(Describe);
+            snapshot.Related.ForEach(r => Describe(r.Faction));
+            Describe(primary);
+            snapshot.BaseAllegiance.ForEach(Describe);
+            return snapshot;
         }
 
         private static bool OptionEnabled(string id) =>
