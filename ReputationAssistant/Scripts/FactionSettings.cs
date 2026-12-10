@@ -12,7 +12,7 @@ using XRL.UI;
 
 namespace Kawa.ReputationAssistant
 {
-    internal static class FactionSettings
+    internal static partial class FactionSettings
     {
         // qudzoo's advice for random villages; only used if the options can't be read at all.
         private const int FallbackPriority = 1;
@@ -20,29 +20,13 @@ namespace Kawa.ReputationAssistant
 
         internal static void Get(string factionName, out int priority, out int target)
         {
-            string key = OptionKey(factionName);
+            string key = OptionKey(factionName, The.Player?.IsTrueKin() is true);
             priority = Read(key, "Priority") ?? Read("Other", "Priority") ?? FallbackPriority;
             target = Read(key, "Target") ?? Read("Other", "Target") ?? FallbackTarget;
 
             // Clamp in case PlayerOptions.json was edited by hand.
             priority = Math.Max(0, Math.Min(priority, 6));
             target = Math.Max(-600, Math.Min(target, 600));
-        }
-
-        private static string OptionKey(string factionName)
-        {
-            // The guide rates Putus Templar by the player's genotype.
-            if (factionName is "Templar")
-                return The.Player?.IsTrueKin() is true ? "Templar_TrueKin" : "Templar_Mutant";
-
-            // Keys spell spaces as '_'. An id that already has '_', or one that would spell a
-            // Templar genotype key ("Templar Mutant"), would borrow another faction's sliders.
-            string key = factionName.Replace(' ', '_');
-            return
-                factionName.IndexOf('_', StringComparison.Ordinal) >= 0
-                || key.StartsWith("Templar_", StringComparison.Ordinal)
-                ? "Other"
-                : key;
         }
 
         private static int? Read(string key, string setting) =>

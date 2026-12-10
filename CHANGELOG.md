@@ -5,6 +5,12 @@ All notable changes to the Reputation Assistant mod will be documented in this f
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.5] - 2026-12-10
+
+### Fixed
+
+- Works again on Caves of Qud's main branch (build 2.0.211.59). Since 1.7.3 the mod only fit the `diaspora` beta branch (build 2.0.213.19), so the main branch showed no tracker in the look popup. It now works on both.
+
 ## [1.7.4] - 2026-12-09
 
 ### Changed
@@ -19,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Works again with Caves of Qud 2.0.214.66, the update that came with the Diaspora DLC. The game changed the look popup's description method, so 1.7.2 silently showed nothing there.
+- Works again with Caves of Qud build 2.0.213.19, the `diaspora` beta branch that the Diaspora DLC needs. The game changed the look popup's description method, so 1.7.2 silently showed nothing there.
 
 ## [1.7.2] - 2026-10-26
 

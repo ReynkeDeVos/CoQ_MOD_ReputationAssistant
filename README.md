@@ -2,7 +2,7 @@
 
 A [Caves of Qud](https://store.steampowered.com/app/333640/Caves_of_Qud/) mod. Look at anyone whose death or Water Ritual changes your reputation, and the popup shows each faction involved, how much it matters, and what a ritual or a kill would do.
 
-**1.7.4 works with Caves of Qud 2.0.214.66 and the Diaspora DLC.**
+**1.7.5 works with Caves of Qud build 2.0.211.59 (main branch) and 2.0.213.19 (the `diaspora` beta branch that the Diaspora DLC needs).**
 
 Get it on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3664930126).
 
