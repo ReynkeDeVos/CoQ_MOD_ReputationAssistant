@@ -32,9 +32,6 @@ namespace Kawa.ReputationAssistant
     )]
     internal static class ReputationAssistantPatch
     {
-        private static DateTime s_nextErrorLogAtUtc = DateTime.MinValue;
-        private static int s_suppressedErrorCount;
-
         // Caves of Qud 2.0.213 (the diaspora beta branch the Diaspora DLC needs) replaced
         // GetLongDescription(StringBuilder) with a TextBuilder overload; 2.0.211 (main) only has the
         // StringBuilder one. A compiled call can't name an overload one of them lacks, so both are
@@ -120,25 +117,8 @@ namespace Kawa.ReputationAssistant
             }
             catch (Exception ex)
             {
-                // Log at most once every 30 seconds so a broken look popup can't flood the log.
-                var now = DateTime.UtcNow;
-                if (now < s_nextErrorLogAtUtc)
-                {
-                    s_suppressedErrorCount++;
-                    return null;
-                }
-
-                string suppressed =
-                    s_suppressedErrorCount > 0
-                        ? FormattableString.Invariant(
-                            $" (suppressed {s_suppressedErrorCount} similar errors)"
-                        )
-                        : string.Empty;
-                s_suppressedErrorCount = 0;
-                s_nextErrorLogAtUtc = now.AddSeconds(30);
-
                 UnityEngine.Debug.Log(
-                    $"[ReputationAssistant]{suppressed} {ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}"
+                    $"[ReputationAssistant] {ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}"
                 );
                 return null;
             }
