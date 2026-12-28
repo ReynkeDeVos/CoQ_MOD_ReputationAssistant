@@ -1,1 +1,1 @@
-1.7.5: Works again on the game's main branch (build 2.0.211.59). Since 1.7.3 the mod only fit the diaspora beta branch, so the main branch showed no tracker in the look popup. It now works on both.
+1.8: The tracker no longer gives a creature away while you're confused. The game hides who you're looking at then, but the mod still listed its factions and your reputation with them. It now shows nothing until the confusion wears off.
