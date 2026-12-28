@@ -98,6 +98,10 @@ namespace Kawa.ReputationAssistant
                 if (!OptionEnabled("OptionRAEnabled"))
                     return null;
 
+                // The game shows a confused player "???" instead of who this is, so don't give it away.
+                if (The.Player?.IsConfused is true)
+                    return null;
+
                 var creature = Read(description.ParentObject);
                 if (creature is null)
                     return null;
